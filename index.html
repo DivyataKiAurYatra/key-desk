@@ -264,7 +264,7 @@ function jsqr(img) {
 }
 
 // ---------- form detail ----------
-var IDWARN = '<div class="warn">Ask for each adult\'s <b>original</b> photo ID and compare it with the uploaded ID picture below (name and face). Choose <b>Yes</b> if it matches. If not, choose <b>No</b> and take a photo of another original ID. The key can be given only when every adult is done. If the guest has no valid ID, do not give the key: send them to the accommodation desk.</div>';
+var IDWARN = '<div class="warn">Check <b>one original photo ID</b> for this booking (any adult). If an ID was uploaded, compare it with the picture below (name and face) and choose <b>Yes</b>. If none was uploaded, or it does not match, take a photo of the original ID. No valid ID: do not give the key, send them to the accommodation desk.</div>';
 function openForm(f) {
   stopCam();
   S.form = f; S.photo = null;
@@ -277,10 +277,13 @@ function openForm(f) {
     '</div>' + IDWARN + '<table>' + f.members.map(function (m, i) {
       return '<tr><td>' + esc(m.name) + '<br><span class="muted">' + esc(m.gender) + (m.age ? ', ' + esc(m.age) : '') + '</span></td><td><span class="place">' + esc(m.places.join(', ') || (m.child ? 'Child, with family' : '-')) + '</span><br><span class="muted">' + esc(m.where) + '</span></td></tr>' +
         '<tr><td colspan="2" style="border-bottom:1px solid #eee;padding-bottom:10px">' +
-        '<span class="muted">ID: ' + esc(m.idType || '-') + (m.hasId ? '' : ' · no photo uploaded') + (m.replaced ? ' · new ID photo taken at desk' : '') + '</span>' +
+        (m.hasId || m.replaced ? '<span class="muted">' + (m.hasId ? 'Uploaded ID' : '') + (m.replaced ? (m.hasId ? ' · ' : '') + 'ID photo taken at desk' : '') + '</span>' : '') +
         (m.hasId ? ' <button class="sec" style="padding:6px 10px;font-size:14px" id="idBtn' + i + '" data-id="' + esc(m.id) + '" data-i="' + i + '" onclick="showId(this)">Full size</button>' : '') +
         '<div id="idThumb' + i + '">' + (m.hasId ? '<div class="muted">Loading ID picture ...</div>' : '') + '</div><div id="idImg' + i + '"></div>' +
-        (m.idChecked ? '<div class="ok" style="margin:6px 0">ID checked: ' + esc(m.idChecked) + '</div>' :
+        (m.idChecked ? '<div class="ok" style="margin:6px 0">ID checked: ' + esc(m.idChecked) + '</div>' : m.kid ? '' : !m.hasId ?
+          // Jai, 19 Dec: one ID per booking; with no upload the volunteer photographs one original ID.
+          '<div id="repl' + i + '"><button class="sec" style="width:100%;margin-top:6px" onclick="replPick(' + i + ')">Take photo of original ID</button>' +
+          '<input type="file" id="replFile' + i + '" accept="image/*" capture="environment" class="hide" onchange="replSave(' + i + ', this)"><div id="replMsg' + i + '"></div></div>' :
           '<div class="idq"><span>Original ID matches?' + (m.kid ? ' <span class="muted">(child, optional)</span>' : '') + '</span>' +
           '<select class="idok" data-id="' + esc(m.id) + '" data-i="' + i + '" data-child="' + (m.kid ? 1 : 0) + '" onchange="idAnswer(this)"><option value="">Choose</option><option>Yes</option><option>No</option></select></div>' +
           '<div id="repl' + i + '" class="hide"><div class="warn" style="margin:6px 0">Does not match: ask for another <b>original</b> photo ID (Aadhaar, PAN, DL, Voter ID, Passport) and take a clear photo of it. It is saved with the booking.</div>' +
@@ -311,7 +314,7 @@ function updateGive() {
   $('giveBtn').disabled = !(f && f.verified && f.allPlaced && S.photo && $('toName').value && idsDone());
 }
 function idsOk() { return [].slice.call(document.querySelectorAll('.idok')).filter(function (x) { return x.value === 'Yes'; }).map(function (x) { return { id: x.dataset.id, ok: 'Yes' }; }); }
-function idsDone() { return [].slice.call(document.querySelectorAll('.idok')).every(function (x) { return x.value === 'Yes' || x.dataset.child === '1'; }); }
+function idsDone() { var f = S.form; return [].slice.call(document.querySelectorAll('.idok')).some(function (x) { return x.value === 'Yes'; }) || !!(f && f.members.some(function (m) { return m.idChecked || m.replaced; })); }
 function idAnswer(sel) { $('repl' + sel.dataset.i).classList.toggle('hide', sel.value !== 'No'); updateGive(); }
 function replPick(i) { $('replFile' + i).value = ''; $('replFile' + i).click(); }
 function shrink(img, max, q) {
