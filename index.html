@@ -36,6 +36,12 @@
   .pill.g { background: #e6f4ea; color: #1e5631; } .pill.r { background: #fdecea; color: #8a1f11; }
   img.prev { max-width: 100%; border-radius: 8px; margin-top: 8px; }
   .hide { display: none; }
+  html { scroll-padding-top: 72px; }
+  #bar { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #cdbfb3; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  #bar.hide { display: none; }
+  #bar div { max-width: 560px; margin: 0 auto; padding: 6px 14px; display: flex; gap: 10px; align-items: center; }
+  #bar button { flex: none; min-width: 88px; min-height: 46px; padding: 8px 14px; font-size: 16px; }
+  #bar b { flex: 1; min-width: 0; text-align: center; font-size: 15px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   img.thumb { width: 100%; max-height: 260px; object-fit: contain; border: 1px solid #ddd; border-radius: 8px; margin-top: 6px; background: #fafafa; cursor: zoom-in; }
   .idq { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 15px; }
   .idq select { width: auto; flex: 1; font-size: 16px; padding: 8px; }
@@ -49,6 +55,8 @@
   <div class="h">Key desk</div>
   <div class="who hide" id="whoLine">Volunteer: <b id="whoName"></b> · <a href="#" id="logout">change</a></div>
 </header>
+<!-- Top menu (Jai, 25 Dec): stays in view while scrolling -->
+<nav id="bar" class="hide" aria-label="Page"><div><button type="button" class="sec" id="tback">‹ Back</button><b id="tname"></b><button type="button" class="sec" id="tnext">Next guest</button></div></nav>
 <main>
   <!-- Login -->
   <section id="login" class="card">
@@ -118,7 +126,14 @@ var PENDING = '';
 function formNoOf(t) { t = String(t || ''); var m = t.match(/[?&]f=([^&#]+)/); if (m) return decodeURIComponent(m[1]); m = t.match(/KDY-\d+/i); return m ? m[0].toUpperCase() : t.trim(); }
 var S = { pin: getPin(), vol: localStorage.getItem('deskVol') || '', form: null, photo: null };
 
-function show(id) { ['login', 'search', 'detail'].forEach(function (x) { $(x).classList.toggle('hide', x !== id); }); window.scrollTo(0, 0); }
+function show(id) { ['login', 'search', 'detail'].forEach(function (x) { $(x).classList.toggle('hide', x !== id); }); topBar(id); window.scrollTo(0, 0); }
+// Back: from a booking to the list it was chosen from (or to the scanner), from the list to the scanner. Next guest: always a fresh start.
+function topBar(id) {
+  var list = $('results').children.length;
+  $('bar').classList.toggle('hide', !(id === 'detail' || (id === 'search' && list)));
+  $('tnext').style.visibility = id === 'detail' && list ? '' : 'hidden';
+  $('tname').textContent = id === 'detail' && S.form ? S.form.id + ' · ' + S.form.contact : list ? list + ' bookings found' : '';
+}
 function msg(el, text, kind) { $(el).innerHTML = text ? '<div class="' + (kind || 'err') + '">' + esc(text) + '</div>' : ''; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 // The page is hosted outside Apps Script so the live camera works; it calls the script as a JSON API.
@@ -166,7 +181,7 @@ start();
 function find(q) {
   q = String(q || '').trim();
   if (!q) return;
-  msg('searchMsg', 'Searching ' + q + ' ...', 'warn'); $('results').innerHTML = '';
+  msg('searchMsg', 'Searching ' + q + ' ...', 'warn'); $('results').innerHTML = ''; topBar('search');
   call('deskFind', [S.pin, q], function (list) {
     msg('searchMsg', '');
     if (!list.length) return msg('searchMsg', 'Nothing found for "' + q + '".');
@@ -178,6 +193,7 @@ function find(q) {
       b.onclick = function () { openForm(f); };
       $('results').appendChild(b);
     });
+    topBar('search');
   }, function (m) { msg('searchMsg', m); if (!S.pin) show('login'); });
 }
 $('findBtn').onclick = function () { find($('q').value); };
@@ -415,6 +431,11 @@ $('prepBtn').onclick = function () {
   }, function (m) { btn.disabled = false; msg('prepMsg', m); });
 };
 $('backBtn').onclick = function () { S.form = null; $('q').value = ''; $('results').innerHTML = ''; msg('searchMsg', ''); show('search'); startCam(); };
+$('tnext').onclick = $('backBtn').onclick;
+$('tback').onclick = function () {
+  if (S.form && $('results').children.length) { S.form = null; return show('search'); }
+  $('backBtn').onclick();
+};
 </script>
 </body>
 </html>
